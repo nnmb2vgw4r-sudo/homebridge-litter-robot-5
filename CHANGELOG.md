@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here.
 
+## [0.10.0] - 2026-06-06
+
+Code-review pass:
+- Fixed a latent bug where the Cat Occupancy sensor could be confused with the alert sensors on a re-ordered cached accessory (now identified explicitly and cached).
+- `hasFault()` aligned with the external monitor's definition (adds extended-scale activity; any non-clear, non-pinch globe-motor fault) so the Needs Attention sensor doesn't flip when switching between monitor-driven and built-in detection.
+- NaN-guarded `occupancyDecay`; type-check against Homebridge v2; corrected the package description and a stale per-unit label.
+- **Local extensions are now opt-in** (`enableLocalExtensions`, default off) rather than loaded just because the file exists.
+- AlertSource logs once when a configured path is missing. Documented the external-monitor contract.
+
 ## [0.9.0] - 2026-06-06
 
 - Added **Drawer Fullness** and **Litter Level** tiles (HumiditySensor-style 0–100% with history graphs), toggleable.

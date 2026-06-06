@@ -85,8 +85,10 @@ export class Platform implements DynamicPlatformPlugin {
     }
 
     private async discover(): Promise<void> {
-        // Load the optional local extensions file (if present) before wiring accessories.
-        loadExtensions(this.api.user.storagePath(), this.log);
+        // Load the optional local extensions file (opt-in) before wiring accessories.
+        if (this.options.enableLocalExtensions) {
+            loadExtensions(this.api.user.storagePath(), this.log);
+        }
 
         this.client = new WhiskerClient(
             this.log,

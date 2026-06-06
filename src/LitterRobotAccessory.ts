@@ -43,6 +43,10 @@ export class LitterRobotAccessory {
     /** Latest alert state from the external monitor (null if absent/stale). Refreshed each update(). */
     private alert: RobotAlert | null = null;
 
+    /** Cached ref to the (subtype-less) Cat Occupancy service — getService() can't disambiguate
+     *  it from the drawer-full/fault OccupancySensors on a re-ordered cached accessory. */
+    private occupancyService?: Service;
+
     // Night-light colour: HomeKit sends Hue and Saturation as separate writes, so we coalesce them.
     private pendingHue = 0;
     private pendingSat = 0;
@@ -112,8 +116,13 @@ export class LitterRobotAccessory {
     }
 
     private setupOccupancy(): void {
-        const svc = this.accessory.getService(this.platform.Service.OccupancySensor)
-            || this.accessory.addService(this.platform.Service.OccupancySensor, 'Cat Occupancy');
+        const S = this.platform.Service.OccupancySensor;
+        const svc = this.accessory.getServiceById(S, 'cat')
+            // Pre-subtype installs created the Cat sensor without a subtype; identify it as the
+            // OccupancySensor that isn't the drawer-full/fault alert sensor.
+            || this.accessory.services.find(s => s.UUID === S.UUID && s.subtype !== 'drawer-full' && s.subtype !== 'fault')
+            || this.accessory.addService(S, 'Cat Occupancy', 'cat');
+        this.occupancyService = svc;
         this.applyConfiguredName(svc, 'Cat Occupancy');
         svc.getCharacteristic(this.platform.Characteristic.OccupancyDetected)
             .onGet(() => this.occupancyValue());
@@ -483,7 +492,7 @@ export class LitterRobotAccessory {
 
         if (this.options.enableOccupancySensor) {
             this.recomputeOccupancy();
-            const occ = this.accessory.getService(this.platform.Service.OccupancySensor);
+            const occ = this.occupancyService;
             if (occ) {
                 this.push(occ, C.OccupancyDetected, this.occupancyValue());
                 this.push(occ, C.StatusActive, this.safe(() => this.robot.isOnline, true));
@@ -536,33 +545,25 @@ export class LitterRobotAccessory {
         return this.hasFault() ? C.StatusFault.GENERAL_FAULT : C.StatusFault.NO_FAULT;
     }
 
-    // Globe-motor states that are genuine hard faults. FAULT_PINCH is intentionally excluded:
-    // globeMotorFaultStatus is a *latched* register that false-positives (it can read FAULT_PINCH
-    // long after the fact while the unit is Ready) — we use the live `pinchStatus` for pinch instead.
-    private static readonly HARD_MOTOR_FAULTS = new Set<GlobeMotorFaultStatus>([
-        GlobeMotorFaultStatus.FAULT_TIMEOUT,
-        GlobeMotorFaultStatus.FAULT_DISCONNECT,
-        GlobeMotorFaultStatus.FAULT_UNDERVOLTAGE,
-        GlobeMotorFaultStatus.FAULT_OVERTORQUE_AMP,
-        GlobeMotorFaultStatus.FAULT_OVERTORQUE_SLOPE,
-        GlobeMotorFaultStatus.FAULT_ALL_SENSORS,
-    ]);
-
+    // Kept in sync with the monitor's liveNeedsAttention(): a fault is a live pinch, any non-clear
+    // globe-motor fault EXCEPT the latched pinch (which false-positives — judged live instead),
+    // bonnet/drawer removed, a gas-sensor fault, or extended-scale activity. isHopperRemoved is
+    // deliberately NOT a fault (no LitterHopper on the LR5 is normal).
     private hasFault(): boolean {
         return this.safe(() => {
-            const hard = LitterRobotAccessory.HARD_MOTOR_FAULTS;
-            const hardMotorFault = hard.has(this.robot.globeMotorFaultStatus)
-                || hard.has(this.robot.globeMotorRetractFaultStatus);
+            const GM = GlobeMotorFaultStatus;
+            const motorFault = (s: GlobeMotorFaultStatus) =>
+                s !== GM.NONE && s !== GM.FAULT_CLEAR && s !== GM.FAULT_PINCH;
 
-            // Live pinch reading — NOT the latched globeMotorFaultStatus.
             const pinch = (this.robot.pinchStatus ?? '').trim().toLowerCase();
             const livePinch = pinch.length > 0 && pinch !== 'clear';
 
-            // Note: isHopperRemoved is deliberately NOT a fault — the LitterHopper is an optional
-            // add-on (not yet available for the LR5), so "hopper not installed" is the normal state.
-            return hardMotorFault || livePinch ||
+            return livePinch ||
+                motorFault(this.robot.globeMotorFaultStatus) ||
+                motorFault(this.robot.globeMotorRetractFaultStatus) ||
                 this.robot.isBonnetRemoved || this.robot.isDrawerRemoved ||
-                this.robot.isGasSensorFaultDetected;
+                this.robot.isGasSensorFaultDetected ||
+                this.safe(() => this.robot.extendedScaleActivity, false);
         }, false);
     }
 
@@ -595,7 +596,7 @@ export class LitterRobotAccessory {
             this.occupancyDecayTimer = setTimeout(() => {
                 this.occupied = false;
                 this.occupancyDecayTimer = undefined;
-                const occ = this.accessory.getService(this.platform.Service.OccupancySensor);
+                const occ = this.occupancyService;
                 if (occ) this.push(occ, this.platform.Characteristic.OccupancyDetected, this.occupancyValue());
             }, this.options.occupancyDecayMs);
         }

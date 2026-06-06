@@ -16,6 +16,8 @@ export interface RobotAlert {
 const STALE_MS = 5 * 60 * 1000;
 
 export class AlertSource {
+    private warnedMissing = false;
+
     constructor(
         private readonly filePath: string | undefined,
         private readonly log: Logger,
@@ -29,7 +31,14 @@ export class AlertSource {
     get(serial: string): RobotAlert | null {
         if (!this.filePath) return null;
         try {
-            if (!fs.existsSync(this.filePath)) return null;
+            if (!fs.existsSync(this.filePath)) {
+                if (!this.warnedMissing) {
+                    this.log.debug(`Alert-state file not found at ${this.filePath}; using built-in detection.`);
+                    this.warnedMissing = true;
+                }
+                return null;
+            }
+            this.warnedMissing = false;
             const data = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Record<string, RobotAlert>;
             const entry = data[serial];
             if (!entry) return null;

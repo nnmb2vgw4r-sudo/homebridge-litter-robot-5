@@ -52,6 +52,9 @@ export interface Config extends PlatformConfig, Partial<ToggleFlags> {
     /** Optional path to an external monitor's alert-state JSON (overrides built-in fault/drawer detection). */
     alertStatePath?: string;
 
+    /** Opt-in: load an optional local extensions file from the storage path (executes local code). */
+    enableLocalExtensions?: boolean;
+
     /** Optional per-unit overrides of the toggles above. */
     robots?: RobotConfig[];
 }
@@ -59,6 +62,7 @@ export interface Config extends PlatformConfig, Partial<ToggleFlags> {
 /** Resolve config values with the documented defaults. */
 export function resolveConfig(config: Config) {
     const rawInterval = Number(config.pollingInterval ?? 30);
+    const rawDecay = Number(config.occupancyDecay ?? 30);
 
     // A toggle is on unless the user set it to a different value; otherwise its default applies.
     const toggles = {} as ToggleFlags;
@@ -70,8 +74,9 @@ export function resolveConfig(config: Config) {
         email: config.email,
         password: config.password,
         pollingIntervalMs: Math.max(15, isNaN(rawInterval) ? 30 : rawInterval) * 1000,
-        occupancyDecayMs: Math.max(0, Number(config.occupancyDecay ?? 30)) * 1000,
+        occupancyDecayMs: Math.max(0, isNaN(rawDecay) ? 30 : rawDecay) * 1000,
         excludedSerials: (config.excludedSerials ?? []).map(s => String(s).trim()).filter(Boolean),
+        enableLocalExtensions: config.enableLocalExtensions === true,
         ...toggles,
     };
 }

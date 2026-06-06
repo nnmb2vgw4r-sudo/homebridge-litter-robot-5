@@ -96,9 +96,19 @@ Run this plugin as a **child bridge** (toggle in the Homebridge UI) so a cloud h
 - The Cognito token is cached under the Homebridge storage path (`litter-robot-5-tokens.json`, mode `0600`) so restarts refresh rather than re-login. Credentials and tokens are never logged.
 - Settings writes (night light, keypad lock, screen) are sent as direct PATCHes because the API returns an empty-bodied success response that the library otherwise mishandles, and because the night-light mode must be title-cased.
 
+## External monitor (advanced, optional)
+
+The plugin's **Needs Attention** and **Waste Drawer Full** sensors can be driven by an external process instead of the plugin's own detection. Set **`alertStatePath`** to a JSON file of the form:
+
+```json
+{ "<robot-serial>": { "drawerFull": false, "needsAttention": false, "stuckCycle": false, "updatedAt": 1717700000000 } }
+```
+
+If the file exists and the entry is fresh (`updatedAt` within 5 minutes), the plugin uses those determinations; otherwise it falls back to its own. The file must be readable by the user Homebridge runs as. This is how a richer, safety-aware monitor (which can also auto-recover faults — something the plugin deliberately won't do) feeds HomeKit. Note that running such a monitor means **two pollers on one Whisker account**; keep poll intervals modest.
+
 ## Local extensions (advanced, optional)
 
-The plugin does **not** ship any control that clears faults (that affects a safety feature). If you want to add install-specific services — e.g. a manual fault-reset switch — drop a file named `litter-robot-5-extensions.cjs` in your Homebridge storage path. On startup the plugin loads it (if present) and calls its hook for each accessory; if the file is absent it does nothing. Because it lives in the storage path (not `node_modules`), it survives plugin updates.
+The plugin does **not** ship any control that clears faults (that affects a safety feature). If you want to add install-specific services — e.g. a manual fault-reset switch — set **`enableLocalExtensions: true`** and drop a file named `litter-robot-5-extensions.cjs` in your Homebridge storage path. On startup the plugin loads it (only when the flag is on) and calls its hook for each accessory. Because it lives in the storage path (not `node_modules`), it survives plugin updates.
 
 ```js
 // <storage path>/litter-robot-5-extensions.cjs  — local only, not part of the package

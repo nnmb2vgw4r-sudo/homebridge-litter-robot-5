@@ -121,7 +121,7 @@ export class WhiskerClient {
 
     /** Pets on the account (cats), with their latest weight. */
     getPets(): Pet[] {
-        return (this.account as unknown as { pets?: Pet[] }).pets ?? [];
+        return this.account.pets ?? [];
     }
 
     /** Re-fetch pet data (weights update slowly; call on an interval). */

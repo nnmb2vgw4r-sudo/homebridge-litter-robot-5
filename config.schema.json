@@ -74,7 +74,13 @@
       "alertStatePath": {
         "title": "External alert-state file (advanced)",
         "type": "string",
-        "description": "Path to a monitor-written JSON of per-serial {drawerFull, needsAttention, stuckCycle}. If set and fresh, it drives the alert sensors instead of the plugin's own detection."
+        "description": "Path to a monitor-written JSON of per-serial {drawerFull, needsAttention, stuckCycle, updatedAt}. If set and fresh (≤5 min), it drives the alert sensors instead of the plugin's own detection; otherwise the plugin falls back to its own."
+      },
+      "enableLocalExtensions": {
+        "title": "Load local extensions file (advanced; executes local code)",
+        "type": "boolean",
+        "default": false,
+        "description": "If on, the plugin loads litter-robot-5-extensions.cjs from the Homebridge storage path and runs it. Only enable if you placed a file there that you trust."
       },
       "enableStartCycleSwitch": {
         "title": "Start Clean Cycle switch",
@@ -138,7 +144,7 @@
             "enablePowerSwitch": { "title": "Power", "type": "boolean" },
             "enableSleepSwitch": { "title": "Sleep Mode", "type": "boolean" },
             "enableDrawerFullSensor": { "title": "Waste Drawer Full sensor", "type": "boolean" },
-            "enableFaultSensor": { "title": "Litter Box Fault sensor", "type": "boolean" }
+            "enableFaultSensor": { "title": "Needs Attention sensor", "type": "boolean" }
           }
         }
       }
