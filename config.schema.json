@@ -66,11 +66,6 @@
         "type": "boolean",
         "default": true
       },
-      "enableResetSwitch": {
-        "title": "Remote Reset switch (clears latched faults)",
-        "type": "boolean",
-        "default": true
-      },
       "enableNightLightSwitch": {
         "title": "Night Light (dimmable light)",
         "type": "boolean",
@@ -121,7 +116,6 @@
             "name": { "title": "Name (e.g. Attic Litterbox)", "type": "string" },
             "enableOccupancySensor": { "title": "Occupancy Sensor", "type": "boolean" },
             "enableStartCycleSwitch": { "title": "Start Clean Cycle", "type": "boolean" },
-            "enableResetSwitch": { "title": "Remote Reset", "type": "boolean" },
             "enableNightLightSwitch": { "title": "Night Light", "type": "boolean" },
             "enableNightLightAuto": { "title": "Night Light Auto", "type": "boolean" },
             "enableScreenBrightness": { "title": "Screen Brightness", "type": "boolean" },

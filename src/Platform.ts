@@ -14,6 +14,7 @@ import { PLATFORM_NAME, PLUGIN_NAME } from './Settings';
 import { Config, RobotConfig, resolveConfig, resolveRobotOptions, ResolvedConfig } from './Config';
 import { WhiskerClient } from './WhiskerClient';
 import { LitterRobotAccessory } from './LitterRobotAccessory';
+import { loadExtensions } from './Extensions';
 
 /**
  * Litter-Robot 5 dynamic platform.
@@ -74,6 +75,9 @@ export class Platform implements DynamicPlatformPlugin {
     }
 
     private async discover(): Promise<void> {
+        // Load the optional local extensions file (if present) before wiring accessories.
+        loadExtensions(this.api.user.storagePath(), this.log);
+
         this.client = new WhiskerClient(
             this.log,
             this.api.user.storagePath(),

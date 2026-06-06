@@ -8,7 +8,6 @@ import { PlatformConfig } from 'homebridge';
 export const TOGGLE_DEFAULTS = {
     enableOccupancySensor: true,
     enableStartCycleSwitch: true,
-    enableResetSwitch: true,
     enableNightLightSwitch: true,
     enableNightLightAuto: true,
     enableScreenBrightness: true,

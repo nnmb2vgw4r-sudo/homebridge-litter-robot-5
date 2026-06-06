@@ -19,7 +19,6 @@ Each Litter-Robot 5 becomes one HomeKit accessory; all of the controls below are
 | **Display** | Lightbulb | Front-screen brightness, snapping to Low / Medium / High. (No off — the screen is always on.) |
 | **Keypad Lock** | Switch | Locks the buttons on the unit (a child-/cat-lock); on = locked. |
 | **Clean Cycle** | Switch (momentary) | Starts a clean cycle, then resets. |
-| **Reset Errors** | Switch (momentary) | Sends `REMOTE_RESET` to clear latched fault states. |
 | **Power** | Switch | Powers the unit on/off. Off by default. |
 | **Sleep Mode** | Switch | Toggles sleep mode. Off by default. |
 
@@ -94,6 +93,28 @@ Run this plugin as a **child bridge** (toggle in the Homebridge UI) so a cloud h
 - **HomeKit reads are served from the last poll** — characteristic reads never hit the network, so HomeKit polling can't rate-limit your account.
 - The Cognito token is cached under the Homebridge storage path (`litter-robot-5-tokens.json`, mode `0600`) so restarts refresh rather than re-login. Credentials and tokens are never logged.
 - Settings writes (night light, keypad lock, screen) are sent as direct PATCHes because the API returns an empty-bodied success response that the library otherwise mishandles, and because the night-light mode must be title-cased.
+
+## Local extensions (advanced, optional)
+
+The plugin does **not** ship any control that clears faults (that affects a safety feature). If you want to add install-specific services — e.g. a manual fault-reset switch — drop a file named `litter-robot-5-extensions.cjs` in your Homebridge storage path. On startup the plugin loads it (if present) and calls its hook for each accessory; if the file is absent it does nothing. Because it lives in the storage path (not `node_modules`), it survives plugin updates.
+
+```js
+// <storage path>/litter-robot-5-extensions.cjs  — local only, not part of the package
+module.exports.applyAccessory = function ({ api, accessory, robot, log }) {
+  const { Service, Characteristic } = api.hap;
+  const svc = accessory.getServiceById(Service.Switch, 'remote-reset')
+    || accessory.addService(Service.Switch, 'Reset Errors', 'remote-reset');
+  const on = svc.getCharacteristic(Characteristic.On);
+  on.onGet(() => false);
+  on.onSet(async (v) => {
+    if (!v) return;
+    try { await robot.reset(); } catch (e) { log.warn('reset failed: ' + e.message); }
+    finally { setTimeout(() => svc.updateCharacteristic(Characteristic.On, false), 800); }
+  });
+};
+```
+
+> Only place a file here that you wrote/trust — it is executed as part of Homebridge.
 
 ## Known limitations
 

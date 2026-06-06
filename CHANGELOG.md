@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## [0.7.0] - 2026-06-06
+
+- **Removed the built-in "Reset Errors" (fault-clearing) switch.** Clearing a latched fault affects a safety feature, so it is no longer shipped in the plugin.
+- Added an **optional local extensions hook**: if a file `litter-robot-5-extensions.cjs` exists in the Homebridge storage path, the plugin loads it and lets it add install-specific services (e.g. a manual reset switch). Absent on a normal install → no-op. The file lives outside `node_modules`, so it survives plugin updates. See README.
+
 ## [0.6.0] - 2026-06-06
 
 - **Keypad Lock is a Switch again** (was a Lock Mechanism, which showed up under Home's Security section). On = locked. The old lock accessory is migrated away automatically.

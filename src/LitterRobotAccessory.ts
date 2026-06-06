@@ -10,6 +10,7 @@ import { LitterRobot5, LitterBoxStatus, GlobeMotorFaultStatus, NightLightMode } 
 
 import { Platform } from './Platform';
 import { ResolvedConfig, ToggleKey } from './Config';
+import { applyAccessoryExtensions } from './Extensions';
 
 type CharCtor = WithUUID<{ new (): Characteristic }>;
 
@@ -62,6 +63,15 @@ export class LitterRobotAccessory {
         if (options.enablePanelLockSwitch) this.setupPanelLock();
         this.setupPowerSleep();
         this.pruneDisabled();
+
+        // Let an optional local extensions file add install-specific controls (runs last so its
+        // services aren't pruned). No-op unless the file exists in the storage path.
+        applyAccessoryExtensions({
+            api: this.platform.api,
+            accessory: this.accessory,
+            robot: this.robot,
+            log: this.log,
+        });
     }
 
     // -------------------------------------------------------------------------
@@ -152,9 +162,9 @@ export class LitterRobotAccessory {
         if (this.options.enableStartCycleSwitch) {
             this.wireMomentary('start-cycle', 'Clean Cycle', () => this.robot.startCleaning());
         }
-        if (this.options.enableResetSwitch) {
-            this.wireMomentary('remote-reset', 'Reset Errors', () => this.robot.reset());
-        }
+        // Note: there is intentionally no built-in fault-clearing control. A manual "Reset Errors"
+        // switch can be added per-install via the optional local extensions file (see Extensions.ts) —
+        // fault-clearing affects a safety feature, so it's not shipped in the published plugin.
     }
 
     /** Stateful on/off controls that map cleanly to a Switch. */
@@ -313,7 +323,9 @@ export class LitterRobotAccessory {
             { type: S.LockMechanism, subtype: 'panel-lock' },  // panel-lock: LockMechanism -> Switch
             { type: S.ContactSensor, subtype: 'drawer-full' }, // sensors: ContactSensor -> LeakSensor
             { type: S.ContactSensor, subtype: 'fault' },
+            { type: S.Switch, subtype: 'remote-reset' },       // reset moved out to the local extension
         ];
+        // Note: if a local extension re-adds 'remote-reset', it runs after this prune and re-creates it.
         for (const { type, subtype } of superseded) {
             const old = this.accessory.getServiceById(type, subtype);
             if (old) {
@@ -329,7 +341,6 @@ export class LitterRobotAccessory {
         return [
             { key: 'enableOccupancySensor', type: S.OccupancySensor },
             { key: 'enableStartCycleSwitch', type: S.Switch, subtype: 'start-cycle' },
-            { key: 'enableResetSwitch', type: S.Switch, subtype: 'remote-reset' },
             { key: 'enableNightLightSwitch', type: S.Lightbulb, subtype: 'night-light' },
             { key: 'enableNightLightAuto', type: S.Switch, subtype: 'globe-auto' },
             { key: 'enableScreenBrightness', type: S.Lightbulb, subtype: 'screen' },
