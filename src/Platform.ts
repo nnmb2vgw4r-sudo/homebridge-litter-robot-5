@@ -204,6 +204,11 @@ export class Platform implements DynamicPlatformPlugin {
         this.petRefreshTimer = setTimeout(tick, 15 * 60 * 1000);
     }
 
+    /** True when the optional external monitor reports the Whisker cloud is degraded. */
+    private cloudDegraded(): boolean {
+        return this.options.cloudHealthHint && this.alertSource.getCloudHint()?.degraded === true;
+    }
+
     /** Find a per-unit config override matching this robot by serial or (case-insensitive) name. */
     private findRobotConfig(robot: LitterRobot5): RobotConfig | undefined {
         const list = this.config.robots;
@@ -224,7 +229,8 @@ export class Platform implements DynamicPlatformPlugin {
             if (this.shuttingDown) return;
             try {
                 await robot.refresh();
-                delayMs = base;
+                // Back off if the external monitor reports the cloud is degraded (coordinated backoff).
+                delayMs = this.cloudDegraded() ? this.options.degradedPollingIntervalMs : base;
             } catch (err) {
                 delayMs = Math.min(delayMs * 2, 5 * 60 * 1000);
                 this.log.debug(

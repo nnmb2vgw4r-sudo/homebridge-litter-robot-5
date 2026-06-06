@@ -27,6 +27,21 @@ export class AlertSource {
         return !!this.filePath;
     }
 
+    /** The monitor's cloud-health hint, or null if absent/stale. Used to coordinate poll backoff. */
+    getCloudHint(): { degraded: boolean } | null {
+        if (!this.filePath) return null;
+        try {
+            if (!fs.existsSync(this.filePath)) return null;
+            const data = JSON.parse(fs.readFileSync(this.filePath, 'utf8')) as Record<string, { degraded?: boolean; updatedAt?: number }>;
+            const hint = data.__cloud;
+            if (!hint) return null;
+            if (typeof hint.updatedAt === 'number' && Date.now() - hint.updatedAt > STALE_MS) return null;
+            return { degraded: hint.degraded === true };
+        } catch {
+            return null;
+        }
+    }
+
     /** The monitor's alert state for a serial, or null if unavailable/stale/unparseable. */
     get(serial: string): RobotAlert | null {
         if (!this.filePath) return null;

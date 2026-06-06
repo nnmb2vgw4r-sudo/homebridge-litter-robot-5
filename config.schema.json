@@ -33,10 +33,23 @@
       "pollingInterval": {
         "title": "Polling Interval (seconds)",
         "type": "integer",
-        "default": 30,
+        "default": 45,
         "minimum": 15,
         "maximum": 300,
         "description": "How often to poll the Whisker cloud for each robot. Lower values increase cloud load; minimum 15s."
+      },
+      "degradedPollingInterval": {
+        "title": "Degraded Polling Interval (seconds)",
+        "type": "integer",
+        "default": 120,
+        "minimum": 15,
+        "maximum": 600,
+        "description": "Slower interval used when an external monitor signals the cloud is degraded (coordinated backoff)."
+      },
+      "cloudHealthHint": {
+        "title": "Honor external monitor's cloud-health hint",
+        "type": "boolean",
+        "default": true
       },
       "occupancyDecay": {
         "title": "Occupancy Decay (seconds)",

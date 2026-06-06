@@ -104,7 +104,9 @@ The plugin's **Needs Attention** and **Waste Drawer Full** sensors can be driven
 { "<robot-serial>": { "drawerFull": false, "needsAttention": false, "stuckCycle": false, "updatedAt": 1717700000000 } }
 ```
 
-If the file exists and the entry is fresh (`updatedAt` within 5 minutes), the plugin uses those determinations; otherwise it falls back to its own. The file must be readable by the user Homebridge runs as. This is how a richer, safety-aware monitor (which can also auto-recover faults — something the plugin deliberately won't do) feeds HomeKit. Note that running such a monitor means **two pollers on one Whisker account**; keep poll intervals modest.
+If the file exists and the entry is fresh (`updatedAt` within 5 minutes), the plugin uses those determinations; otherwise it falls back to its own. The file must be readable by the user Homebridge runs as. This is how a richer, safety-aware monitor (which can also auto-recover faults — something the plugin deliberately won't do) feeds HomeKit.
+
+**On running two pollers (by design).** With such a monitor you have two independent pollers on one Whisker account. This is intentional: the published plugin must self-poll to work standalone, the monitor owns all safety-critical auto-recovery, and user commands write directly from the plugin for responsiveness — so neither side can be a pure reader of the other. To keep the combined load polite, the plugin's default poll is a relaxed 45s, and if the monitor adds a top-level `"__cloud": { "degraded": true, "updatedAt": … }` to the alert file (e.g. when it sees the cloud throttling), the plugin honors it and widens to `degradedPollingInterval` until it clears (disable via `cloudHealthHint: false`). Full state-snapshot consolidation was evaluated and deliberately rejected — it would re-derive every device-field mapping in a second place, multiplying drift risk for no meaningful load reduction.
 
 ## Local extensions (advanced, optional)
 

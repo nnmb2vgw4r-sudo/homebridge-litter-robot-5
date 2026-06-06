@@ -40,8 +40,14 @@ export interface Config extends PlatformConfig, Partial<ToggleFlags> {
     /** Whisker account password. */
     password?: string;
 
-    /** Seconds between cloud polls per robot. Default 30, floor 15. */
+    /** Seconds between cloud polls per robot. Default 45, floor 15. */
     pollingInterval?: number;
+
+    /** Seconds between polls when an external monitor signals the cloud is degraded. Default 120. */
+    degradedPollingInterval?: number;
+
+    /** Honor an external monitor's "cloud degraded" hint to back off polling. Default true. */
+    cloudHealthHint?: boolean;
 
     /** Seconds an occupancy detection persists after the live signal clears (debounce). Default 30. */
     occupancyDecay?: number;
@@ -61,7 +67,8 @@ export interface Config extends PlatformConfig, Partial<ToggleFlags> {
 
 /** Resolve config values with the documented defaults. */
 export function resolveConfig(config: Config) {
-    const rawInterval = Number(config.pollingInterval ?? 30);
+    const rawInterval = Number(config.pollingInterval ?? 45);
+    const rawDegraded = Number(config.degradedPollingInterval ?? 120);
     const rawDecay = Number(config.occupancyDecay ?? 30);
 
     // A toggle is on unless the user set it to a different value; otherwise its default applies.
@@ -73,7 +80,9 @@ export function resolveConfig(config: Config) {
     return {
         email: config.email,
         password: config.password,
-        pollingIntervalMs: Math.max(15, isNaN(rawInterval) ? 30 : rawInterval) * 1000,
+        pollingIntervalMs: Math.max(15, isNaN(rawInterval) ? 45 : rawInterval) * 1000,
+        degradedPollingIntervalMs: Math.max(15, isNaN(rawDegraded) ? 120 : rawDegraded) * 1000,
+        cloudHealthHint: config.cloudHealthHint !== false,
         occupancyDecayMs: Math.max(0, isNaN(rawDecay) ? 30 : rawDecay) * 1000,
         excludedSerials: (config.excludedSerials ?? []).map(s => String(s).trim()).filter(Boolean),
         enableLocalExtensions: config.enableLocalExtensions === true,
