@@ -1,0 +1,51 @@
+{
+  "name": "homebridge-litter-robot-5",
+  "displayName": "Litter-Robot 5",
+  "version": "0.6.0",
+  "description": "Homebridge plugin exposing the Whisker Litter-Robot 5 (standard) to HomeKit: waste-drawer level, cat/cycle occupancy, clean-cycle and remote-reset controls, night light, panel lock and fault reporting. Built on the nodelitterbot library. Uses Whisker's unofficial, reverse-engineered cloud API.",
+  "main": "dist/index.js",
+  "scripts": {
+    "clean": "rimraf ./dist",
+    "build": "npm run clean && tsc",
+    "prepublishOnly": "npm run build",
+    "watch": "tsc --watch"
+  },
+  "engines": {
+    "homebridge": "^1.8.0 || ^2.0.0",
+    "node": ">=24"
+  },
+  "keywords": [
+    "homebridge",
+    "homebridge-plugin",
+    "litter-robot",
+    "litter-robot-5",
+    "whisker",
+    "litterbot"
+  ],
+  "author": "Zac",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/nnmb2vgw4r-sudo/homebridge-litter-robot-5.git"
+  },
+  "homepage": "https://github.com/nnmb2vgw4r-sudo/homebridge-litter-robot-5#readme",
+  "bugs": {
+    "url": "https://github.com/nnmb2vgw4r-sudo/homebridge-litter-robot-5/issues"
+  },
+  "files": [
+    "dist",
+    "config.schema.json",
+    "LICENSE",
+    "README.md",
+    "CHANGELOG.md"
+  ],
+  "dependencies": {
+    "nodelitterbot": "1.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "homebridge": "^1.8.0",
+    "rimraf": "^5.0.0",
+    "typescript": "^5.4.0"
+  }
+}

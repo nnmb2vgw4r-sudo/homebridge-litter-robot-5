@@ -1,0 +1,138 @@
+{
+  "pluginAlias": "LitterRobot5",
+  "pluginType": "platform",
+  "singular": true,
+  "headerDisplay": "Exposes Whisker **Litter-Robot 5** units to HomeKit. Enter your Whisker account credentials below. **Running this plugin as a child bridge is recommended** so a cloud hiccup can't affect your other accessories. Uses Whisker's unofficial cloud API.",
+  "footerDisplay": "Cat detection on the standard LR5 is weight-based (no camera stream is exposed). The Remote Reset switch sends a REMOTE_RESET to clear latched faults.",
+  "schema": {
+    "type": "object",
+    "properties": {
+      "name": {
+        "title": "Name",
+        "type": "string",
+        "default": "Litter-Robot 5",
+        "required": true,
+        "description": "Platform name shown in the Homebridge log."
+      },
+      "email": {
+        "title": "Whisker Email",
+        "type": "string",
+        "format": "email",
+        "required": true,
+        "description": "The email for your Whisker / Litter-Robot account."
+      },
+      "password": {
+        "title": "Whisker Password",
+        "type": "string",
+        "required": true,
+        "x-schema-form": {
+          "type": "password"
+        },
+        "description": "Your Whisker account password. Stored only in the Homebridge config."
+      },
+      "pollingInterval": {
+        "title": "Polling Interval (seconds)",
+        "type": "integer",
+        "default": 30,
+        "minimum": 15,
+        "maximum": 300,
+        "description": "How often to poll the Whisker cloud for each robot. Lower values increase cloud load; minimum 15s."
+      },
+      "occupancyDecay": {
+        "title": "Occupancy Decay (seconds)",
+        "type": "integer",
+        "default": 30,
+        "minimum": 0,
+        "maximum": 600,
+        "description": "How long the occupancy sensor stays 'detected' after activity clears, to avoid flicker. 0 disables decay."
+      },
+      "enableOccupancySensor": {
+        "title": "Occupancy Sensor (cat / cycle activity)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableDrawerFullSensor": {
+        "title": "Waste Drawer Full sensor (leak sensor + notifications)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableFaultSensor": {
+        "title": "Litter Box Fault sensor (leak sensor + notifications)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableStartCycleSwitch": {
+        "title": "Start Clean Cycle switch",
+        "type": "boolean",
+        "default": true
+      },
+      "enableResetSwitch": {
+        "title": "Remote Reset switch (clears latched faults)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableNightLightSwitch": {
+        "title": "Night Light (dimmable light)",
+        "type": "boolean",
+        "default": true
+      },
+      "enablePanelLockSwitch": {
+        "title": "Panel Lock (lock accessory)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableNightLightAuto": {
+        "title": "Night Light Auto switch (light-sensor mode)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableScreenBrightness": {
+        "title": "Screen brightness (Display light, Low/Med/High)",
+        "type": "boolean",
+        "default": true
+      },
+      "enablePowerSwitch": {
+        "title": "Power switch (off by default — can power the unit down)",
+        "type": "boolean",
+        "default": false
+      },
+      "enableSleepSwitch": {
+        "title": "Sleep Mode switch",
+        "type": "boolean",
+        "default": false
+      },
+      "excludedSerials": {
+        "title": "Excluded Serial Numbers",
+        "type": "array",
+        "description": "Serial numbers of any units you want to hide from HomeKit.",
+        "items": {
+          "type": "string",
+          "title": "Serial"
+        }
+      },
+      "robots": {
+        "title": "Per-Unit Overrides",
+        "type": "array",
+        "description": "Customize controls for a specific litter box. Identify it by serial or name; any toggle left unset inherits the global default above.",
+        "items": {
+          "type": "object",
+          "properties": {
+            "serial": { "title": "Serial (or use Name below)", "type": "string" },
+            "name": { "title": "Name (e.g. Attic Litterbox)", "type": "string" },
+            "enableOccupancySensor": { "title": "Occupancy Sensor", "type": "boolean" },
+            "enableStartCycleSwitch": { "title": "Start Clean Cycle", "type": "boolean" },
+            "enableResetSwitch": { "title": "Remote Reset", "type": "boolean" },
+            "enableNightLightSwitch": { "title": "Night Light", "type": "boolean" },
+            "enableNightLightAuto": { "title": "Night Light Auto", "type": "boolean" },
+            "enableScreenBrightness": { "title": "Screen Brightness", "type": "boolean" },
+            "enablePanelLockSwitch": { "title": "Panel Lock", "type": "boolean" },
+            "enablePowerSwitch": { "title": "Power", "type": "boolean" },
+            "enableSleepSwitch": { "title": "Sleep Mode", "type": "boolean" },
+            "enableDrawerFullSensor": { "title": "Waste Drawer Full sensor", "type": "boolean" },
+            "enableFaultSensor": { "title": "Litter Box Fault sensor", "type": "boolean" }
+          }
+        }
+      }
+    }
+  }
+}

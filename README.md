@@ -1,0 +1,110 @@
+# homebridge-litter-robot-5
+
+A [Homebridge](https://homebridge.io) plugin that exposes the Whisker **Litter-Robot 5** (standard model) to HomeKit.
+
+> **Heads up:** This plugin talks to Whisker's **unofficial, reverse-engineered** cloud API (via the [`nodelitterbot`](https://www.npmjs.com/package/nodelitterbot) library). There is no public Whisker API — so this can break if Whisker changes their backend. It is not affiliated with or endorsed by Whisker.
+
+## What it exposes
+
+Each Litter-Robot 5 becomes one HomeKit accessory; all of the controls below are services **grouped under that one accessory**.
+
+| Control | HomeKit type | Notes |
+| --- | --- | --- |
+| **Litter Drawer** | Filter Maintenance | Waste-drawer level as a "filter life" %. |
+| **Waste Drawer Full** | Leak Sensor | Alarms when the drawer is full. Enable notifications on it for a push alert. |
+| **Litter Box Fault** | Leak Sensor | Alarms on a fault (bonnet/drawer removed, gas-sensor, live pinch, hard motor fault). Notifiable. |
+| **Cat Occupancy** | Occupancy Sensor | Cat present / cycle in progress (weight-based — see note). Has a short decay to avoid flicker. |
+| **Night Light** | Lightbulb (color) | On/off + a **color wheel** that maps to the globe's color. (No brightness slider — see note.) |
+| **Night Light Auto** | Switch | Globe light-sensor mode; on = Auto, off = Always On. |
+| **Display** | Lightbulb | Front-screen brightness, snapping to Low / Medium / High. (No off — the screen is always on.) |
+| **Keypad Lock** | Switch | Locks the buttons on the unit (a child-/cat-lock); on = locked. |
+| **Clean Cycle** | Switch (momentary) | Starts a clean cycle, then resets. |
+| **Reset Errors** | Switch (momentary) | Sends `REMOTE_RESET` to clear latched fault states. |
+| **Power** | Switch | Powers the unit on/off. Off by default. |
+| **Sleep Mode** | Switch | Toggles sleep mode. Off by default. |
+
+### About the standard Litter-Robot 5
+
+This targets the **standard LR5**, not the Pro:
+- **No camera accessory** — the standard LR5 exposes no stream.
+- **Cat detection is weight-based** (SmartScale), not camera-AI (a Pro/Whisker+ feature).
+- The **Night Light has no brightness control**: on this hardware the brightness value shifts the apparent *color*, not luminance, so only the color wheel is exposed.
+- The front screen's **color** isn't separately controllable (the device exposes only one color field) — just its brightness.
+
+## Requirements
+
+- **Node.js ≥ 24** — required by the `nodelitterbot` dependency.
+- Homebridge v1.8+ or v2.
+
+## Installation
+
+Search for **Litter-Robot 5** in the Homebridge UI, or:
+
+```
+npm install -g homebridge-litter-robot-5
+```
+
+## Configuration
+
+Use the Homebridge UI (recommended), or add a platform block to `config.json`:
+
+```json
+{
+  "platforms": [
+    {
+      "platform": "LitterRobot5",
+      "name": "Litter-Robot 5",
+      "email": "you@example.com",
+      "password": "your-whisker-password",
+      "pollingInterval": 30,
+      "occupancyDecay": 30
+    }
+  ]
+}
+```
+
+| Option | Default | Notes |
+| --- | --- | --- |
+| `email` / `password` | — | Whisker account credentials. Required. |
+| `pollingInterval` | `30` | Seconds between cloud polls per robot (min 15). |
+| `occupancyDecay` | `30` | Seconds occupancy stays "detected" after activity clears. `0` disables. |
+| `enable…` toggles | mostly on | Show/hide each control. Power and Sleep default **off**. |
+| `excludedSerials` | `[]` | Serials to hide from HomeKit. |
+| `robots` | `[]` | **Per-unit overrides** — see below. |
+
+### Per-unit overrides
+
+The `enable…` toggles are **global defaults**. To customize a single unit, add an entry under **Per-Unit Overrides** (`robots`) identifying it by **serial** or **name**, and set only the toggles you want to differ — anything left unset inherits the global default.
+
+```json
+"robots": [
+  { "name": "Attic Litterbox", "enablePowerSwitch": true, "enableSleepSwitch": false }
+]
+```
+
+> The **name** match uses the **Whisker account nickname**, not a name you've changed in the Home app. Serial is the unambiguous identifier.
+
+### Recommended: run as a child bridge
+
+Run this plugin as a **child bridge** (toggle in the Homebridge UI) so a cloud hiccup is isolated from the rest of Homebridge.
+
+## How it works
+
+- One shared Whisker session; each robot is polled on its own loop (default 30s) with backoff.
+- **HomeKit reads are served from the last poll** — characteristic reads never hit the network, so HomeKit polling can't rate-limit your account.
+- The Cognito token is cached under the Homebridge storage path (`litter-robot-5-tokens.json`, mode `0600`) so restarts refresh rather than re-login. Credentials and tokens are never logged.
+- Settings writes (night light, keypad lock, screen) are sent as direct PATCHes because the API returns an empty-bodied success response that the library otherwise mishandles, and because the night-light mode must be title-cased.
+
+## Known limitations
+
+- Built on an **unaudited, reverse-engineered** library; the underlying API can change without notice.
+- `nodelitterbot` logs some errors directly to the console (unprefixed) on a failed write or unexpected value.
+- "Stuck" detection is conservative: the fault sensor uses *live* signals and ignores the device's latched fault register, which is prone to false positives.
+
+## Credits
+
+Built on [`nodelitterbot`](https://www.npmjs.com/package/nodelitterbot). Litter-Robot and Whisker are trademarks of their respective owners.
+
+## License
+
+MIT
