@@ -1,7 +1,7 @@
 {
   "name": "homebridge-litter-robot-5",
   "displayName": "Litter-Robot 5",
-  "version": "0.7.0",
+  "version": "0.9.0",
   "description": "Homebridge plugin exposing the Whisker Litter-Robot 5 (standard) to HomeKit: waste-drawer level, cat/cycle occupancy, clean-cycle and remote-reset controls, night light, panel lock and fault reporting. Built on the nodelitterbot library. Uses Whisker's unofficial, reverse-engineered cloud API.",
   "main": "dist/index.js",
   "scripts": {

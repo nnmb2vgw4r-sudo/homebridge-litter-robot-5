@@ -11,9 +11,11 @@ Each Litter-Robot 5 becomes one HomeKit accessory; all of the controls below are
 | Control | HomeKit type | Notes |
 | --- | --- | --- |
 | **Litter Drawer** | Filter Maintenance | Waste-drawer level as a "filter life" %. |
-| **Waste Drawer Full** | Leak Sensor | Alarms when the drawer is full. Enable notifications on it for a push alert. |
-| **Litter Box Fault** | Leak Sensor | Alarms on a fault (bonnet/drawer removed, gas-sensor, live pinch, hard motor fault). Notifiable. |
+| **Drawer Fullness** / **Litter Level** | Humidity Sensor | 0–100% glanceable tiles with history graphs. |
+| **Waste Drawer Full** | Occupancy Sensor | Trips when the drawer is full. Notifiable. |
+| **Needs Attention** | Occupancy Sensor | Trips on a fault / stuck cycle. Notifiable. Driven by an external monitor if `alertStatePath` is set, else by the plugin's own detection. |
 | **Cat Occupancy** | Occupancy Sensor | Cat present / cycle in progress (weight-based — see note). Has a short decay to avoid flicker. |
+| **&lt;Pet&gt; Weight** | Humidity Sensor | One accessory per pet on the account, showing its weight (HAP has no weight type). Read-only. |
 | **Night Light** | Lightbulb (color) | On/off + a **color wheel** that maps to the globe's color. (No brightness slider — see note.) |
 | **Night Light Auto** | Switch | Globe light-sensor mode; on = Auto, off = Always On. |
 | **Display** | Lightbulb | Front-screen brightness, snapping to Low / Medium / High. (No off — the screen is always on.) |

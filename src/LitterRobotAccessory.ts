@@ -11,6 +11,7 @@ import { LitterRobot5, LitterBoxStatus, GlobeMotorFaultStatus, NightLightMode } 
 import { Platform } from './Platform';
 import { ResolvedConfig, ToggleKey } from './Config';
 import { applyAccessoryExtensions } from './Extensions';
+import { RobotAlert } from './AlertSource';
 
 type CharCtor = WithUUID<{ new (): Characteristic }>;
 
@@ -39,6 +40,9 @@ export class LitterRobotAccessory {
     private occupied = false;
     private occupancyDecayTimer?: NodeJS.Timeout;
 
+    /** Latest alert state from the external monitor (null if absent/stale). Refreshed each update(). */
+    private alert: RobotAlert | null = null;
+
     // Night-light colour: HomeKit sends Hue and Saturation as separate writes, so we coalesce them.
     private pendingHue = 0;
     private pendingSat = 0;
@@ -56,6 +60,8 @@ export class LitterRobotAccessory {
         if (options.enableOccupancySensor) this.setupOccupancy();
         if (options.enableDrawerFullSensor) this.setupDrawerFullSensor();
         if (options.enableFaultSensor) this.setupFaultSensor();
+        if (options.enableDrawerLevelTile) this.setupLevelTile('drawer-level', 'Drawer Fullness', () => this.robot.wasteDrawerLevel);
+        if (options.enableLitterLevelTile) this.setupLevelTile('litter-level', 'Litter Level', () => this.robot.litterLevel);
         this.setupActions();
         if (options.enableNightLightSwitch) this.setupNightLight();
         if (options.enableNightLightAuto) this.setupGlobeAuto();
@@ -115,46 +121,58 @@ export class LitterRobotAccessory {
             .onGet(() => this.safe(() => this.robot.isOnline, true));
     }
 
-    /** Leak sensor that alarms ("Leak Detected") when the waste drawer is full. */
+    /** Occupancy sensor that trips when the waste drawer is full (monitor-driven, with fallback). */
     private setupDrawerFullSensor(): void {
         const C = this.platform.Characteristic;
         const label = 'Waste Drawer Full';
-        const svc = this.accessory.getServiceById(this.platform.Service.LeakSensor, 'drawer-full')
-            || this.accessory.addService(this.platform.Service.LeakSensor, label, 'drawer-full');
+        const svc = this.accessory.getServiceById(this.platform.Service.OccupancySensor, 'drawer-full')
+            || this.accessory.addService(this.platform.Service.OccupancySensor, label, 'drawer-full');
         svc.setCharacteristic(C.Name, label);
         this.applyConfiguredName(svc, label);
 
-        const state = () => this.safe(() => this.robot.isWasteDrawerFull, false)
-            ? C.LeakDetected.LEAK_DETECTED
-            : C.LeakDetected.LEAK_NOT_DETECTED;
-        svc.getCharacteristic(C.LeakDetected).onGet(() => state());
+        const tripped = () => this.alert?.drawerFull ?? this.safe(() => this.robot.isWasteDrawerFull, false);
+        const value = () => tripped() ? C.OccupancyDetected.OCCUPANCY_DETECTED : C.OccupancyDetected.OCCUPANCY_NOT_DETECTED;
+        svc.getCharacteristic(C.OccupancyDetected).onGet(() => value());
         svc.getCharacteristic(C.StatusActive).onGet(() => this.safe(() => this.robot.isOnline, true));
 
         this.updaters.push(() => {
-            this.push(svc, C.LeakDetected, state());
+            this.push(svc, C.OccupancyDetected, value());
             this.push(svc, C.StatusActive, this.safe(() => this.robot.isOnline, true));
         });
     }
 
-    /** Leak sensor that alarms ("Leak Detected") when the unit has a fault. */
+    /** Occupancy sensor that trips on a fault / stuck cycle (monitor-driven, with fallback to hasFault). */
     private setupFaultSensor(): void {
         const C = this.platform.Characteristic;
-        const label = 'Litter Box Fault';
-        const svc = this.accessory.getServiceById(this.platform.Service.LeakSensor, 'fault')
-            || this.accessory.addService(this.platform.Service.LeakSensor, label, 'fault');
+        const label = 'Needs Attention';
+        const svc = this.accessory.getServiceById(this.platform.Service.OccupancySensor, 'fault')
+            || this.accessory.addService(this.platform.Service.OccupancySensor, label, 'fault');
         svc.setCharacteristic(C.Name, label);
         this.applyConfiguredName(svc, label);
 
-        const state = () => this.hasFault()
-            ? C.LeakDetected.LEAK_DETECTED
-            : C.LeakDetected.LEAK_NOT_DETECTED;
-        svc.getCharacteristic(C.LeakDetected).onGet(() => state());
+        const tripped = () => (this.alert
+            ? (this.alert.needsAttention === true || this.alert.stuckCycle === true)
+            : this.hasFault());
+        const value = () => tripped() ? C.OccupancyDetected.OCCUPANCY_DETECTED : C.OccupancyDetected.OCCUPANCY_NOT_DETECTED;
+        svc.getCharacteristic(C.OccupancyDetected).onGet(() => value());
         svc.getCharacteristic(C.StatusActive).onGet(() => this.safe(() => this.robot.isOnline, true));
 
         this.updaters.push(() => {
-            this.push(svc, C.LeakDetected, state());
+            this.push(svc, C.OccupancyDetected, value());
             this.push(svc, C.StatusActive, this.safe(() => this.robot.isOnline, true));
         });
+    }
+
+    /** A 0–100 level (drawer fullness / litter level) surfaced as a HumiditySensor so Home shows a glanceable tile + history. */
+    private setupLevelTile(subtype: string, label: string, read: () => number): void {
+        const C = this.platform.Characteristic;
+        const svc = this.accessory.getServiceById(this.platform.Service.HumiditySensor, subtype)
+            || this.accessory.addService(this.platform.Service.HumiditySensor, label, subtype);
+        svc.setCharacteristic(C.Name, label);
+        this.applyConfiguredName(svc, label);
+        const val = () => this.clamp(Math.round(this.safe(read, 0)), 0, 100);
+        svc.getCharacteristic(C.CurrentRelativeHumidity).onGet(() => val());
+        this.updaters.push(() => this.push(svc, C.CurrentRelativeHumidity, val()));
     }
 
     /** Momentary action buttons (no native "button" in Home — a self-resetting switch is the idiom). */
@@ -321,8 +339,10 @@ export class LitterRobotAccessory {
         const superseded: Array<{ type: WithUUID<typeof Service>; subtype: string }> = [
             { type: S.Switch, subtype: 'night-light' },        // night-light: Switch -> Lightbulb
             { type: S.LockMechanism, subtype: 'panel-lock' },  // panel-lock: LockMechanism -> Switch
-            { type: S.ContactSensor, subtype: 'drawer-full' }, // sensors: ContactSensor -> LeakSensor
+            { type: S.ContactSensor, subtype: 'drawer-full' }, // sensors: ContactSensor -> LeakSensor -> OccupancySensor
             { type: S.ContactSensor, subtype: 'fault' },
+            { type: S.LeakSensor, subtype: 'drawer-full' },    // LeakSensor (v0.4.1-0.7.x) -> OccupancySensor
+            { type: S.LeakSensor, subtype: 'fault' },
             { type: S.Switch, subtype: 'remote-reset' },       // reset moved out to the local extension
         ];
         // Note: if a local extension re-adds 'remote-reset', it runs after this prune and re-creates it.
@@ -347,8 +367,10 @@ export class LitterRobotAccessory {
             { key: 'enablePanelLockSwitch', type: S.Switch, subtype: 'panel-lock' },
             { key: 'enablePowerSwitch', type: S.Switch, subtype: 'power' },
             { key: 'enableSleepSwitch', type: S.Switch, subtype: 'sleep' },
-            { key: 'enableDrawerFullSensor', type: S.LeakSensor, subtype: 'drawer-full' },
-            { key: 'enableFaultSensor', type: S.LeakSensor, subtype: 'fault' },
+            { key: 'enableDrawerFullSensor', type: S.OccupancySensor, subtype: 'drawer-full' },
+            { key: 'enableFaultSensor', type: S.OccupancySensor, subtype: 'fault' },
+            { key: 'enableDrawerLevelTile', type: S.HumiditySensor, subtype: 'drawer-level' },
+            { key: 'enableLitterLevelTile', type: S.HumiditySensor, subtype: 'litter-level' },
         ];
     }
 
@@ -442,6 +464,9 @@ export class LitterRobotAccessory {
 
     update(): void {
         const C = this.platform.Characteristic;
+
+        // Refresh the external monitor's alert state once per push (null if absent/stale).
+        this.alert = this.platform.alertSource.get(this.robot.serial);
 
         const info = this.accessory.getService(this.platform.Service.AccessoryInformation);
         if (info) {

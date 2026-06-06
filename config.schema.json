@@ -3,7 +3,7 @@
   "pluginType": "platform",
   "singular": true,
   "headerDisplay": "Exposes Whisker **Litter-Robot 5** units to HomeKit. Enter your Whisker account credentials below. **Running this plugin as a child bridge is recommended** so a cloud hiccup can't affect your other accessories. Uses Whisker's unofficial cloud API.",
-  "footerDisplay": "Cat detection on the standard LR5 is weight-based (no camera stream is exposed). The Remote Reset switch sends a REMOTE_RESET to clear latched faults.",
+  "footerDisplay": "Cat detection on the standard LR5 is weight-based (no camera stream is exposed). Fault-clearing controls are intentionally not built in; see the README on optional local extensions.",
   "schema": {
     "type": "object",
     "properties": {
@@ -52,14 +52,29 @@
         "default": true
       },
       "enableDrawerFullSensor": {
-        "title": "Waste Drawer Full sensor (leak sensor + notifications)",
+        "title": "Waste Drawer Full sensor (occupancy + notifications)",
         "type": "boolean",
         "default": true
       },
       "enableFaultSensor": {
-        "title": "Litter Box Fault sensor (leak sensor + notifications)",
+        "title": "Needs Attention sensor (occupancy + notifications)",
         "type": "boolean",
         "default": true
+      },
+      "enableDrawerLevelTile": {
+        "title": "Drawer Fullness tile (humidity-style % with history)",
+        "type": "boolean",
+        "default": true
+      },
+      "enableLitterLevelTile": {
+        "title": "Litter Level tile (humidity-style % with history)",
+        "type": "boolean",
+        "default": true
+      },
+      "alertStatePath": {
+        "title": "External alert-state file (advanced)",
+        "type": "string",
+        "description": "Path to a monitor-written JSON of per-serial {drawerFull, needsAttention, stuckCycle}. If set and fresh, it drives the alert sensors instead of the plugin's own detection."
       },
       "enableStartCycleSwitch": {
         "title": "Start Clean Cycle switch",

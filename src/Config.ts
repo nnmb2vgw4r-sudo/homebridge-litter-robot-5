@@ -16,6 +16,8 @@ export const TOGGLE_DEFAULTS = {
     enableSleepSwitch: false,
     enableDrawerFullSensor: true,
     enableFaultSensor: true,
+    enableDrawerLevelTile: true,
+    enableLitterLevelTile: true,
 } as const;
 
 export type ToggleKey = keyof typeof TOGGLE_DEFAULTS;
@@ -46,6 +48,9 @@ export interface Config extends PlatformConfig, Partial<ToggleFlags> {
 
     /** Serial numbers to exclude from HomeKit. */
     excludedSerials?: string[];
+
+    /** Optional path to an external monitor's alert-state JSON (overrides built-in fault/drawer detection). */
+    alertStatePath?: string;
 
     /** Optional per-unit overrides of the toggles above. */
     robots?: RobotConfig[];

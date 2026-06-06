@@ -8,13 +8,16 @@ import {
     Service,
 } from 'homebridge';
 
-import { LitterRobot5, EVENT_UPDATE } from 'nodelitterbot';
+import { LitterRobot5, Pet, EVENT_UPDATE } from 'nodelitterbot';
 
 import { PLATFORM_NAME, PLUGIN_NAME } from './Settings';
 import { Config, RobotConfig, resolveConfig, resolveRobotOptions, ResolvedConfig } from './Config';
+import * as path from 'path';
 import { WhiskerClient } from './WhiskerClient';
 import { LitterRobotAccessory } from './LitterRobotAccessory';
 import { loadExtensions } from './Extensions';
+import { AlertSource } from './AlertSource';
+import { PetAccessory } from './PetAccessory';
 
 /**
  * Litter-Robot 5 dynamic platform.
@@ -32,7 +35,10 @@ export class Platform implements DynamicPlatformPlugin {
     public readonly options: ResolvedConfig;
 
     private client?: WhiskerClient;
+    public readonly alertSource: AlertSource;
     private readonly handlers: LitterRobotAccessory[] = [];
+    private readonly petHandlers = new Map<string, PetAccessory>();
+    private petRefreshTimer?: NodeJS.Timeout;
     private readonly unsubscribers: Array<() => void> = [];
     private readonly pollTimers = new Map<string, NodeJS.Timeout>();
     private shuttingDown = false;
@@ -47,6 +53,10 @@ export class Platform implements DynamicPlatformPlugin {
 
         this.config = platformConfig as unknown as Config;
         this.options = resolveConfig(this.config);
+        this.alertSource = new AlertSource(
+            this.config.alertStatePath || path.join(this.api.user.storagePath(), 'lr5-alerts.json'),
+            this.log,
+        );
 
         if (!this.options.email || !this.options.password) {
             // Never log the config object — it carries credentials.
@@ -101,6 +111,14 @@ export class Platform implements DynamicPlatformPlugin {
             this.registerRobot(robot);
         }
 
+        // Pets (per-cat weight tiles).
+        for (const pet of this.client.getPets()) {
+            const uuid = this.api.hap.uuid.generate(`pet:${pet.id}`);
+            discoveredUuids.add(uuid);
+            this.registerPet(pet, uuid);
+        }
+        this.startPetRefresh();
+
         // Note any cached accessories no longer discovered, but do NOT auto-remove them —
         // a transient cloud hiccup or isOnboarded flicker shouldn't delete the user's tiles.
         const orphans = this.accessories.filter(a => !discoveredUuids.has(a.UUID));
@@ -149,6 +167,41 @@ export class Platform implements DynamicPlatformPlugin {
         this.startPolling(robot);
     }
 
+    private registerPet(pet: Pet, uuid: string): void {
+        const name = String((pet as unknown as { name?: string }).name ?? 'Pet');
+        let accessory = this.accessories.find(a => a.UUID === uuid);
+        if (accessory) {
+            this.log.info('Restoring pet from cache:', name);
+            this.api.updatePlatformAccessories([accessory]);
+        } else {
+            this.log.info('Adding new pet:', name);
+            accessory = new this.api.platformAccessory(name, uuid, this.api.hap.Categories.OTHER);
+            accessory.context.petId = pet.id;
+            this.api.registerPlatformAccessories(PLUGIN_NAME, PLATFORM_NAME, [accessory]);
+            this.accessories.push(accessory);
+        }
+        this.petHandlers.set(uuid, new PetAccessory(this, accessory, pet));
+    }
+
+    /** Periodically re-fetch pet weights (they change slowly) and push to the tiles. */
+    private startPetRefresh(): void {
+        if (this.petRefreshTimer || this.petHandlers.size === 0) return;
+        const tick = async () => {
+            if (this.shuttingDown) return;
+            try {
+                await this.client?.refreshPets();
+                for (const pet of this.client?.getPets() ?? []) {
+                    this.petHandlers.get(this.api.hap.uuid.generate(`pet:${pet.id}`))?.update(pet);
+                }
+            } catch (err) {
+                this.log.debug(`Pet refresh failed: ${err instanceof Error ? err.message : err}`);
+            } finally {
+                if (!this.shuttingDown) this.petRefreshTimer = setTimeout(tick, 15 * 60 * 1000);
+            }
+        };
+        this.petRefreshTimer = setTimeout(tick, 15 * 60 * 1000);
+    }
+
     /** Find a per-unit config override matching this robot by serial or (case-insensitive) name. */
     private findRobotConfig(robot: LitterRobot5): RobotConfig | undefined {
         const list = this.config.robots;
@@ -192,6 +245,10 @@ export class Platform implements DynamicPlatformPlugin {
             clearTimeout(timer);
         }
         this.pollTimers.clear();
+        if (this.petRefreshTimer) {
+            clearTimeout(this.petRefreshTimer);
+            this.petRefreshTimer = undefined;
+        }
         for (const unsub of this.unsubscribers) {
             try {
                 unsub();

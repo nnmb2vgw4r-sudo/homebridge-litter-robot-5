@@ -2,7 +2,7 @@ import { Logger } from 'homebridge';
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { Account, LitterRobot5 } from 'nodelitterbot';
+import { Account, LitterRobot5, Pet } from 'nodelitterbot';
 import type { TokenSet } from 'nodelitterbot';
 
 const TOKEN_FILENAME = 'litter-robot-5-tokens.json';
@@ -60,6 +60,7 @@ export class WhiskerClient {
                     username: this.email,
                     password: this.password,
                     loadRobots: true,
+                    loadPets: true,
                     subscribeForUpdates: false,
                 });
                 const robots = this.account.getRobots(LR5_CLASS);
@@ -115,6 +116,20 @@ export class WhiskerClient {
         } catch (err) {
             this.log.debug(`PATCH settings failed: ${this.briefError(err)}`);
             return false;
+        }
+    }
+
+    /** Pets on the account (cats), with their latest weight. */
+    getPets(): Pet[] {
+        return (this.account as unknown as { pets?: Pet[] }).pets ?? [];
+    }
+
+    /** Re-fetch pet data (weights update slowly; call on an interval). */
+    async refreshPets(): Promise<void> {
+        try {
+            await this.account.loadPets();
+        } catch (err) {
+            this.log.debug(`refreshPets failed: ${this.briefError(err)}`);
         }
     }
 

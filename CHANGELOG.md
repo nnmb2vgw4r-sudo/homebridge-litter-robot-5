@@ -2,6 +2,15 @@
 
 All notable changes to this project are documented here.
 
+## [0.9.0] - 2026-06-06
+
+- Added **Drawer Fullness** and **Litter Level** tiles (HumiditySensor-style 0–100% with history graphs), toggleable.
+- Added **per-cat weight**: each pet on the account becomes a small accessory exposing its weight (HumiditySensor; HAP has no weight characteristic). Read-only, refreshed every 15 min.
+
+## [0.8.0] - 2026-06-06
+
+- The **Waste Drawer Full** and **Needs Attention** alerts are now **Occupancy sensors** (were Leak sensors), and can be driven by an external monitor: set `alertStatePath` to a JSON file of per-serial `{drawerFull, needsAttention, stuckCycle}` and the plugin uses those determinations (fresh ≤5 min) instead of its own detection — giving fault logic a single source of truth. Falls back to built-in detection if the file is absent/stale. Old Leak/Contact sensor versions are migrated away.
+
 ## [0.7.0] - 2026-06-06
 
 - **Removed the built-in "Reset Errors" (fault-clearing) switch.** Clearing a latched fault affects a safety feature, so it is no longer shipped in the plugin.
