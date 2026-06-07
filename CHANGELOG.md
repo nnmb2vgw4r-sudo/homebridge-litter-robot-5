@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [1.0.0] - 2026-06-07
+
+First public release. Exposes the standard Whisker Litter-Robot 5 to HomeKit via the unofficial `nodelitterbot` cloud API: drawer/litter level tiles, weight-based cat occupancy, drawer-full and needs-attention alerts, clean-cycle control, color night light, night-light auto, screen brightness, keypad lock, power/sleep, and per-cat weight. Optional external-monitor integration (`alertStatePath`) and an opt-in local-extensions hook. Built, code-reviewed, and validated against real hardware. See prior 0.x entries for the development history.
+
 ## [0.10.2] - 2026-06-07
 
 - Follow-up from a re-review of the post-fix code: `pruneDisabled()` now disambiguates the Cat occupancy sensor by its `'cat'` subtype (matching the runtime path), so disabling it can't remove a drawer-full/needs-attention alert sensor on a re-ordered cached accessory. (Monitor side, separately: a sticky "unresolved fault" flag keeps Needs Attention tripped after the reset rate-limit is hit, so a repeatedly-failing unit no longer looks healthy.)
