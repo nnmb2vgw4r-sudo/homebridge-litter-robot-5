@@ -368,7 +368,7 @@ export class LitterRobotAccessory {
     private serviceMap(): Array<{ key: ToggleKey; type: WithUUID<typeof Service>; subtype?: string }> {
         const S = this.platform.Service;
         return [
-            { key: 'enableOccupancySensor', type: S.OccupancySensor },
+            { key: 'enableOccupancySensor', type: S.OccupancySensor, subtype: 'cat' },
             { key: 'enableStartCycleSwitch', type: S.Switch, subtype: 'start-cycle' },
             { key: 'enableNightLightSwitch', type: S.Lightbulb, subtype: 'night-light' },
             { key: 'enableNightLightAuto', type: S.Switch, subtype: 'globe-auto' },
@@ -387,9 +387,18 @@ export class LitterRobotAccessory {
     private pruneDisabled(): void {
         for (const { key, type, subtype } of this.serviceMap()) {
             if (this.options[key]) continue;
-            const svc = subtype
-                ? this.accessory.getServiceById(type, subtype)
-                : this.accessory.getService(type);
+            let svc;
+            if (key === 'enableOccupancySensor') {
+                // The Cat sensor may be subtype 'cat' or a legacy no-subtype instance — but it's never
+                // the drawer-full/fault alert sensors. Match the same way setupOccupancy() does so we
+                // can't delete an alert sensor by mistake on a re-ordered cached accessory.
+                svc = this.accessory.getServiceById(type, 'cat')
+                    || this.accessory.services.find(s => s.UUID === type.UUID && s.subtype !== 'drawer-full' && s.subtype !== 'fault');
+            } else if (subtype) {
+                svc = this.accessory.getServiceById(type, subtype);
+            } else {
+                svc = this.accessory.getService(type);
+            }
             if (svc) {
                 this.accessory.removeService(svc);
                 this.log.debug(`${this.robot.name}: removed disabled "${subtype ?? key}".`);

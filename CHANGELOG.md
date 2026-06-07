@@ -2,6 +2,10 @@
 
 All notable changes to this project are documented here.
 
+## [0.10.2] - 2026-06-07
+
+- Follow-up from a re-review of the post-fix code: `pruneDisabled()` now disambiguates the Cat occupancy sensor by its `'cat'` subtype (matching the runtime path), so disabling it can't remove a drawer-full/needs-attention alert sensor on a re-ordered cached accessory. (Monitor side, separately: a sticky "unresolved fault" flag keeps Needs Attention tripped after the reset rate-limit is hit, so a repeatedly-failing unit no longer looks healthy.)
+
 ## [0.10.1] - 2026-06-06
 
 - **Coordinated backoff with an external monitor.** If the monitor publishes a `__cloud.degraded` hint in the alert file, the plugin widens its poll interval (`degradedPollingInterval`, default 120s) until the cloud recovers — so the two pollers don't both hammer a throttling cloud. Honor it via `cloudHealthHint` (default on). Default `pollingInterval` raised 30s→45s (the monitor is the fast reader). Running two pollers on one account is a deliberate design — see README.
